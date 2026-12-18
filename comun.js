@@ -37,6 +37,7 @@
     { clave: "urgencia",   texto: "Urgencia",              href: "urgencia.html",            icono: "urgencia" },
     { clave: "pabellon",   texto: "Pabellón",              href: "pabellon.html",            icono: "pabellon" },
     { clave: "cerrada",    texto: "Atención Cerrada",      href: "atencion-cerrada.html",    icono: "cerrada" },
+    { clave: "domiciliaria", texto: "Hospitalización Domiciliaria", href: "hospitalizacion-domiciliaria.html", icono: "domiciliaria" },
     { clave: "medica",     texto: "Ambulatorio Médica",    href: "produccion-medica.html",   icono: "medica" },
     { clave: "nomedica",   texto: "Ambulatorio no Médica", href: "produccion-no-medica.html", icono: "nomedica" },
     { clave: "dental",     texto: "Odontología",           href: "produccion-dental.html",   icono: "dental" },
@@ -50,6 +51,7 @@
     urgencia: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
     pabellon: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
     cerrada: '<path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>',
+    domiciliaria: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 10v6M9 13h6"/>',
     medica: '<path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 12 0V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 12 0v-4"/><circle cx="20" cy="10" r="2"/>',
     nomedica: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
     dental: '<path d="M12 5.5C10.5 4 8 3 6 4S3 8 4 11s1.5 9 3.5 9 2-5 4.5-5 2.5 5 4.5 5S19 14 20 11s0-6-2-7-4.5 0-6 1.5z"/>',
@@ -79,7 +81,7 @@
 
   const $ = id => document.getElementById(id);
   /* mayúsculas, sin tildes y sin espacios de más: para comparar textos del REM */
-  const norm = v => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+  const norm = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
   const n = v => Number(v) || 0;
   const num = v => Number(v || 0).toLocaleString("es-CL");
   const dec = (v, d = 1) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
