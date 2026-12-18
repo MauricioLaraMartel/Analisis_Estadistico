@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hospitalización Domiciliaria | Unidad de Estadística · Hospital San Luis de Buin-Paine</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body data-pagina="domiciliaria" class="cargando">
+
+  <section class="cabecera-pagina">
+    <div class="contenedor cabecera-fila">
+      <span class="cabecera-icono" data-icono="domiciliaria"></span>
+      <div class="cabecera-texto">
+        <h1>Hospitalización Domiciliaria</h1>
+      </div>
+    </div>
+    <div class="acento"></div>
+  </section>
+
+  <main class="contenido">
+    <div class="contenedor">
+
+      <div id="aviso" class="aviso">Cargando REM A21…</div>
+
+      <!-- FILTROS -->
+      <section class="tarjeta filtros">
+        <div class="filtros-campos">
+          <label for="fAnio">Año<select id="fAnio"></select></label>
+          <label for="fMes">Mes<select id="fMes"></select></label>
+        </div>
+        <div class="acciones">
+          <button type="button" class="boton-accion" data-exportar><span data-icono="descargar" data-tam="18"></span>Descargar Excel</button>
+          <button type="button" class="boton-accion" data-imprimir><span data-icono="imprimir" data-tam="18"></span>Imprimir</button>
+        </div>
+      </section>
+
+      <!-- KPIs -->
+      <section class="kpis" aria-live="polite">
+        <div class="kpi destacado"><span>Personas atendidas</span><b id="kAtendidas">–</b><div class="kpi-pie"><small id="kAtendidasD">&nbsp;</small><svg class="spark" id="sAtendidas"></svg></div></div>
+        <div class="kpi marino"><span>Ingresos</span><b id="kIngresos">–</b><div class="kpi-pie"><small id="kIngresosD">&nbsp;</small><svg class="spark" id="sIngresos"></svg></div></div>
+        <div class="kpi"><span>Visitas realizadas</span><b id="kVisitas">–</b><div class="kpi-pie"><small id="kVisitasD">&nbsp;</small><svg class="spark" id="sVisitas"></svg></div></div>
+        <div class="kpi rojo"><span>% de cupos utilizados</span><b id="kOcup">–</b><small id="kOcupD">&nbsp;</small></div>
+      </section>
+
+      <!-- EVOLUCIÓN MENSUAL -->
+      <article class="tarjeta">
+        <h2>Evolución mensual</h2>
+        <p class="sub">Todos los meses del año elegido · el mes elegido se marca más grande</p>
+        <div class="chart-box bajo"><canvas id="gMensual"></canvas></div>
+        <details>
+          <summary>Ver detalle por mes</summary>
+          <div class="scroll"><table id="tMes"></table></div>
+          <p class="note">En la fila del total, los cupos son el promedio mensual y el % de cupos utilizados se calcula con la suma de todos los meses.</p>
+        </details>
+      </article>
+
+      <!-- SECCIÓN C.1.1: PERSONAS ATENDIDAS EN EL PROGRAMA -->
+      <article class="tarjeta">
+        <h2>Personas atendidas en el programa</h2>
+        <p class="sub" id="subC11">&nbsp;</p>
+        <div class="kpis tres">
+          <div class="kpi marino"><span>Días persona</span><b id="kDias">–</b></div>
+          <div class="kpi"><span>Altas</span><b id="kAltas">–</b></div>
+          <div class="kpi rojo"><span>Fallecidos</span><b id="kFallec">–</b></div>
+        </div>
+        <div class="scroll"><table id="tC11" class="tabla-esp"></table></div>
+      </article>
+
+      <div class="dos-columnas">
+        <!-- SECCIÓN C.1.2: VISITAS REALIZADAS -->
+        <article class="tarjeta">
+          <h2>Visitas realizadas</h2>
+          <p class="sub" id="subC12">&nbsp;</p>
+          <div class="kpis">
+            <div class="kpi marino"><span>Total de visitas</span><b id="kVisTot">–</b></div>
+            <div class="kpi"><span>Visitas por persona atendida</span><b id="kVisPer">–</b></div>
+          </div>
+          <div class="chart-box" id="cajaVis"><canvas id="gVis"></canvas></div>
+          <details>
+            <summary>Ver detalle de visitas</summary>
+            <div class="scroll"><table id="tC12" class="tabla-esp"></table></div>
+          </details>
+        </article>
+
+        <!-- SECCIÓN C.1.3: CUPOS DISPONIBLES -->
+        <article class="tarjeta">
+          <h2>Cupos disponibles</h2>
+          <p class="sub" id="subC13">&nbsp;</p>
+          <div class="kpis tres">
+            <div class="kpi marino"><span>Cupos programados</span><b id="kProg">–</b><small id="kProgD">&nbsp;</small></div>
+            <div class="kpi"><span>Cupos utilizados</span><b id="kUtil">–</b><small id="kUtilD">&nbsp;</small></div>
+            <div class="kpi destacado"><span>% de cupos utilizados</span><b id="kOcup2">–</b><small>Utilizados ÷ programados</small><div class="medidor"><div id="bOcup"></div></div></div>
+          </div>
+          <div class="scroll"><table id="tC13" class="tabla-esp"></table></div>
+        </article>
+      </div>
+
+      <!-- SECCIÓN C.2.1: ASISTENCIA VENTILATORIA Y OXÍGENO EN DOMICILIO -->
+      <article class="tarjeta">
+        <h2>Asistencia ventilatoria y oxígeno en domicilio</h2>
+        <p class="sub" id="subC21">&nbsp;</p>
+        <div class="kpis">
+          <div class="kpi marino"><span>Total</span><b id="kVent">–</b><small id="kVentD">&nbsp;</small></div>
+        </div>
+        <div class="chart-box" id="cajaVent"><canvas id="gVent"></canvas></div>
+        <details>
+          <summary>Ver detalle de asistencia ventilatoria y oxígeno</summary>
+          <div class="scroll"><table id="tC21" class="tabla-esp"></table></div>
+        </details>
+      </article>
+
+    </div>
+  </main>
+
+<script src="comun.js"></script>
+<script>
+/* =====================================================================
+   DATOS: REM SA, hoja A21 → REM/<año>/REM_SA/SA_01.xlsm … SA_12.xlsm
+     · Sección C.1.1  Personas atendidas en el programa
+     · Sección C.1.2  Visitas realizadas
+     · Sección C.1.3  Cupos disponibles en unidad de hospitalización domiciliaria
+     · Sección C.2.1  Asistencia ventilatoria y oxígeno en domicilio
+
+   CÓMO SE LEE CADA SECCIÓN
+     Se busca la fila del título ("SECCIÓN C.1.1 …") y se lee hasta la sección siguiente.
+     De cada fila se toma el nombre (columna A y, si hay, la B) y el valor de la
+     columna "TOTAL" (o "AMBOS SEXOS"). Así, si el MINSAL agrega o cambia filas,
+     la página las muestra sola en las tablas.
+
+   FÓRMULAS
+     Ingresos, personas atendidas, días persona, altas y fallecidos: filas de C.1.1
+       cuyo nombre empieza con los textos de la lista BUSCAR (más abajo).
+     Visitas = fila TOTAL de C.1.2 (o la suma de sus filas si no hay TOTAL).
+     Número Cupos Programados y Número Cupos Utilizados = filas o columnas de C.1.3.
+       En el acumulado: promedio mensual.
+     % cupos utilizados = (Número Cupos Utilizados ÷ Número Cupos Programados) × 100.
+       En el acumulado: suma de los cupos utilizados de los meses ÷ suma de los cupos programados × 100.
+     Acumulado del año = suma de los meses SA_01 … SA_12 disponibles.
+   ===================================================================== */
+const HOJA = "A21";
+const SECCIONES = [
+  { clave: "c11", codigo: "C.1.1", modo: "suma" },
+  { clave: "c12", codigo: "C.1.2", modo: "suma" },
+  { clave: "c13", codigo: "C.1.3", modo: "promedio" },   // los cupos no se suman: en el acumulado se promedian
+  { clave: "c21", codigo: "C.2.1", modo: "suma" }
+];
+/* Comienzo del nombre de la fila (sin tildes, en mayúsculas) para cada indicador.
+   Si en tu REM la fila se llama distinto, agrega aquí su comienzo. */
+const BUSCAR = {
+  ingresos:   ["INGRESO"],
+  atendidas:  ["PERSONAS ATENDIDAS", "TOTAL PERSONAS ATENDIDAS"],
+  dias:       ["DIAS PERSONA", "DIAS PACIENTE", "DIAS DE ESTADA", "DIAS CAMA"],
+  altas:      ["ALTA"],
+  fallecidos: ["FALLECID"],
+  programados: ["NUMERO CUPOS PROGRAMADOS"],   // REM A21 C.1.3: "Número Cupos Programados"
+  utilizados:  ["NUMERO CUPOS UTILIZADOS"]     // REM A21 C.1.3: "Número Cupos Utilizados"
+};
+const { $, norm, n, num, dec, MESES, MESES_CORTOS, COLOR, graf } = U;
+let datos = [];
+
+/* ---------- utilidades ---------- */
+const esNumero = v => typeof v === "number" && isFinite(v);
+const esTexto = v => typeof v === "string" && v.trim() !== "" && isNaN(Number(v.trim().replace(",", ".")));
+const limpio = v => String(v).replace(/\s+/g, " ").trim();
+const fmt = v => v == null || !isFinite(v) ? "–" : Number.isInteger(v) ? num(v) : dec(v, 1);
+const fmtPct = v => v == null || !isFinite(v) ? "–" : dec(v, 1) + "%";
+const sumaV = l => l.reduce((a, f) => a + f.v, 0);
+
+/* ---------- lectura de la hoja A21, secciones C ---------- */
+/* Filas de una sección: desde su título hasta el título de la sección siguiente */
+function bloque(filas, codigo) {
+  const re = new RegExp("^SECCION " + codigo.replace(/\./g, "\\.") + "(?![.\\d])");
+  const ini = filas.findIndex(f => f.some(c => re.test(norm(c))));
+  if (ini < 0) return null;
+  let fin = filas.findIndex((f, i) => i > ini && f.some(c => /^SECCION /.test(norm(c))));
+  if (fin < 0) fin = Math.min(filas.length, ini + 60);
+  return filas.slice(ini, fin);
+}
+/* Columna del total y fila donde está su encabezado */
+function columnaTotal(b) {
+  const pruebas = [v => v === "TOTAL", v => v.startsWith("TOTAL"), v => v === "AMBOS SEXOS"];
+  for (const p of pruebas) for (let i = 0; i <= 6 && i < b.length; i++) {
+    const c = b[i].findIndex((v, k) => k > 0 && p(norm(v)));
+    if (c > 0) return { col: c, fila: i };
+  }
+  /* sin encabezado: primera columna con números */
+  for (let i = 1; i < b.length; i++) {
+    const c = b[i].findIndex((v, k) => k > 0 && esNumero(v));
+    if (c > 0) return { col: c, fila: i - 1 };
+  }
+  return null;
+}
+/* Devuelve [{ grupo, sub, g, s, v }]: grupo = columna A, sub = columna B, v = total */
+function leerSeccion(filas, codigo) {
+  const b = bloque(filas, codigo);
+  if (!b) return null;
+  const ct = columnaTotal(b);
+  if (!ct) return [];
+  const cT = ct.col, res = [];
+  let grupo = "";
+  for (const f of b.slice(ct.fila + 1)) {
+    const resto = f.slice(cT), valor = f[cT];
+    if (!resto.some(esNumero) && resto.some(esTexto)) continue;   // fila de encabezados (grupos de edad, etc.)
+    if (esTexto(valor)) continue;
+    const a = esTexto(f[0]) ? limpio(f[0]) : "";
+    const sub = f.slice(1, cT).filter(esTexto).map(limpio).join(" ");
+    if (a) grupo = a;
+    if (!grupo || (!a && !sub)) continue;
+    const vacio = valor == null || String(valor).trim() === "";
+    res.push({ grupo, sub, g: norm(grupo), s: norm(sub), v: vacio ? null : n(valor) });
+  }
+  return res;
+}
+/* C.1.3: "Número Cupos Programados" y "Número Cupos Utilizados" pueden venir como COLUMNAS
+   (encabezados) en vez de filas. Si es así, se toma la fila TOTAL de la sección o, si no hay, la suma de sus filas. */
+function cuposEnColumnas(filas) {
+  const b = bloque(filas, "C.1.3");
+  if (!b) return [];
+  const res = [];
+  for (const [nombre, prefijos] of [["Número cupos programados", BUSCAR.programados], ["Número cupos utilizados", BUSCAR.utilizados]]) {
+    let col = -1, filaEnc = -1;
+    for (let i = 0; i <= 6 && i < b.length && col < 0; i++) {
+      col = b[i].findIndex((v, k) => k > 0 && prefijos.some(p => norm(v).startsWith(p)));
+      filaEnc = i;
+    }
+    if (col < 0) continue;
+    const datosCol = b.slice(filaEnc + 1).filter(f => esNumero(f[col]));
+    if (!datosCol.length) continue;
+    const total = datosCol.find(f => norm(f[0]).startsWith("TOTAL"));
+    const v = total ? total[col] : datosCol.reduce((s, f) => s + f[col], 0);
+    res.push({ grupo: nombre, sub: "", g: norm(nombre), s: "", v });
+  }
+  return res;
+}
+function leerA21(wb) {
+  const hoja = wb.Sheets[HOJA];
+  if (!hoja) return null;
+  const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: "", raw: true });
+  const res = {};
+  let hayDatos = false;
+  for (const s of SECCIONES) {
+    res[s.clave] = leerSeccion(filas, s.codigo) || [];
+    if (res[s.clave].some(f => f.v != null)) hayDatos = true;
+  }
+  /* si los cupos no vinieron como filas, se buscan como columnas */
+  if (buscar(res.c13, BUSCAR.programados) == null || buscar(res.c13, BUSCAR.utilizados) == null) {
+    const extra = cuposEnColumnas(filas).filter(x => buscar(res.c13, [x.g]) == null);
+    res.c13 = [...res.c13.filter(f => !extra.some(x => x.g === f.g)), ...extra];
+    if (extra.length) hayDatos = true;
+  }
+  return hayDatos ? res : null;
+}
+
+/* ---------- sumas ---------- */
+/* Junta las filas de varios meses: suma (o promedio para los cupos) */
+function agregar(lista, clave, modo) {
+  const mapa = new Map();
+  for (const d of lista) for (const f of d[clave] || []) {
+    const k = f.g + "|" + f.s;
+    if (!mapa.has(k)) mapa.set(k, { grupo: f.grupo, sub: f.sub, g: f.g, s: f.s, vals: [] });
+    if (f.v != null) mapa.get(k).vals.push(f.v);
+  }
+  return [...mapa.values()].map(x => {
+    const s = x.vals.reduce((a, b) => a + b, 0);
+    return { grupo: x.grupo, sub: x.sub, g: x.g, s: x.s, v: !x.vals.length ? null : modo === "promedio" ? s / x.vals.length : s };
+  });
+}
+const periodo = lista => Object.fromEntries(SECCIONES.map(s => [s.clave, agregar(lista, s.clave, s.modo)]));
+
+/* Valor de la primera fila cuyo nombre empieza con alguno de los textos */
+function buscar(filas, prefijos) {
+  const conValor = filas.filter(f => f.v != null);
+  for (const p of prefijos) {
+    const grupos = conValor.filter(f => !f.s && f.g.startsWith(p));
+    if (grupos.length) return sumaV(grupos);
+    const subs = conValor.filter(f => f.s.startsWith(p));
+    if (subs.length) return sumaV(subs);
+    const enGrupo = conValor.filter(f => f.s && f.g.startsWith(p));
+    if (enGrupo.length) return sumaV(enGrupo);
+  }
+  return null;
+}
+/* Filas finales (sin la fila TOTAL ni los grupos que ya se detallan en sub-filas) */
+const hojas = filas => filas.filter(f => f.v != null && !f.g.startsWith("TOTAL") &&
+  !(!f.s && filas.some(x => x.g === f.g && x.s && x.v != null)));
+function totalSeccion(filas) {
+  const t = filas.find(f => f.g.startsWith("TOTAL") && !f.s && f.v != null);
+  if (t) return t.v;
+  const h = hojas(filas);
+  return h.length ? sumaV(h) : null;
+}
+/* Suma de un indicador de C.1.3 en los meses que lo traen */
+function sumaMeses(lista, prefijos) {
+  const v = lista.map(d => buscar(d.c13, prefijos)).filter(x => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) : null;
+}
+/* Indicadores de una lista de meses */
+function indicadores(lista) {
+  const t = periodo(lista);
+  /* % cupos utilizados = (Número Cupos Utilizados ÷ Número Cupos Programados) × 100
+     (en el acumulado, con la suma de los meses) */
+  const sumaUtil = sumaMeses(lista, BUSCAR.utilizados), sumaProg = sumaMeses(lista, BUSCAR.programados);
+  return {
+    t,
+    dias: buscar(t.c11, BUSCAR.dias),
+    ingresos: buscar(t.c11, BUSCAR.ingresos),
+    atendidas: buscar(t.c11, BUSCAR.atendidas),
+    altas: buscar(t.c11, BUSCAR.altas),
+    fallecidos: buscar(t.c11, BUSCAR.fallecidos),
+    visitas: totalSeccion(t.c12),
+    programados: buscar(t.c13, BUSCAR.programados),
+    utilizados: buscar(t.c13, BUSCAR.utilizados),
+    ocupacion: sumaUtil != null && sumaProg ? sumaUtil / sumaProg * 100 : null,
+    ventil: totalSeccion(t.c21)
+  };
+}
+
+/* ---------- gráficos ---------- */
+const SERIES_MES = [["Personas atendidas", COLOR.marino, "atendidas"], ["Ingresos", COLOR.azul, "ingresos"], ["Altas", COLOR.rojo, "altas"]];
+const gMensual = new Chart($("gMensual"), {
+  type: "line",
+  data: { labels: [], datasets: SERIES_MES.map(([label, color]) =>
+    ({ label, data: [], borderColor: color, backgroundColor: color, borderWidth: 3, tension: 0.25, pointRadius: 4, pointHoverRadius: 7, spanGaps: true })) },
+  options: {
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: graf.leyenda, tooltip: graf.tooltip,
+      datalabels: { display: ctx => ctx.chart.width >= 760 && ctx.datasetIndex === 0, align: "top", offset: 4, color: COLOR.marino, font: graf.fuenteValor, formatter: v => num(v) } },
+    scales: { y: graf.ejeValores, x: { grid: { display: false }, ticks: { color: COLOR.marino, font: graf.fuenteEje } } }
+  }
+});
+/* Barras horizontales de una sola serie (visitas y asistencia ventilatoria) */
+function barrasH(id, etiqueta, color) {
+  return new Chart($(id), {
+    type: "bar",
+    data: { labels: [], datasets: [{ label: etiqueta, data: [], backgroundColor: color, borderRadius: 6, maxBarThickness: 34, categoryPercentage: 0.82, barPercentage: 0.92 }] },
+    options: {
+      indexAxis: "y", layout: { padding: { right: 10, top: 4 } },
+      plugins: { legend: { display: false }, tooltip: graf.tooltip, datalabels: graf.etiquetas },
+      scales: { x: graf.ejeValores, y: { grid: { display: false }, ticks: { color: COLOR.marino, font: graf.fuenteEje, autoSkip: false } } }
+    }
+  });
+}
+const gVis = barrasH("gVis", "Visitas", COLOR.azul);
+const gVent = barrasH("gVent", "Pacientes", COLOR.marino);
+U.vigilarGraficos([gMensual, gVis, gVent]);
+let esperaResize;
+window.addEventListener("resize", () => { clearTimeout(esperaResize); esperaResize = setTimeout(() => { if (datos.length) actualizar(); }, 200); });
+
+/* Nombre de una fila: la sub-fila sola, o "grupo · sub-fila" si el nombre se repite */
+function nombres(lista) {
+  const subs = lista.filter(f => f.s).map(f => f.s);
+  return lista.map(f => !f.s ? f.grupo : subs.filter(s => s === f.s).length > 1 ? `${f.grupo} · ${f.sub}` : f.sub);
+}
+/* Solo las filas con datos, de mayor a menor; el alto crece con la cantidad */
+function dibujarH(grafico, idCaja, filas) {
+  const h = hojas(filas).filter(f => f.v > 0).sort((a, b) => b.v - a.v);
+  const caja = $(idCaja);
+  caja.style.height = Math.round(Math.min(Math.max(220, h.length * (caja.clientWidth < 600 ? 40 : 34) + 70), Math.max(320, window.innerHeight - 120))) + "px";
+  grafico.data.labels = nombres(h).map(t => U.partir(t, 22));
+  grafico.data.datasets[0].data = h.map(f => f.v);
+  grafico.update();
+}
+
+/* Tabla de una sección: grupos y, debajo, sus sub-filas; la fila TOTAL va al pie */
+function tablaSeccion(id, filas, encabezado, columnaValor) {
+  const conSubs = g => filas.filter(x => x.g === g && x.s && x.v != null);
+  const visibles = filas.filter(f => f.v != null || (!f.s && conSubs(f.g).length));
+  const cabeza = `<thead><tr><th>${encabezado}</th><th>${columnaValor}</th></tr></thead>`;
+  if (!visibles.length) { $(id).innerHTML = cabeza + `<tbody><tr><td colspan="2">Sin datos para el período</td></tr></tbody>`; return; }
+  const fila = (nombre, v, clase = "") => `<tr class="${clase}"><td>${U.esc(nombre)}</td><td class="col-total">${fmt(v)}</td></tr>`;
+  const cuerpo = [], pie = [], vistos = new Set();
+  for (const f of visibles) {
+    if (f.g.startsWith("TOTAL") && !f.s) { pie.push(fila(f.grupo, f.v)); continue; }
+    const subs = conSubs(f.g);
+    if (f.s && !vistos.has(f.g) && !visibles.some(x => x.g === f.g && !x.s))
+      cuerpo.push(fila(f.grupo, subs.length ? sumaV(subs) : null));   // título del grupo cuando el REM no trae su fila
+    vistos.add(f.g);
+    if (f.s) cuerpo.push(fila(f.sub, f.v, "sub"));
+    else cuerpo.push(fila(f.grupo, f.v ?? (subs.length ? sumaV(subs) : null)));
+  }
+  $(id).innerHTML = cabeza + `<tbody>${cuerpo.join("")}</tbody>` + (pie.length ? `<tfoot>${pie.join("")}</tfoot>` : "");
+}
+
+/* ---------- actualizar todo según los filtros ---------- */
+function actualizar() {
+  const anio = $("fAnio").value, mes = Number($("fMes").value) || 0;
+  const delAnio = datos.filter(d => d.anio == anio);
+  const k = indicadores(delAnio.filter(d => !mes || d.mes == mes)), t = k.t;
+  const ant = mes ? U.mesAnterior(anio, mes) : null;
+  const dAnt = ant ? datos.find(d => d.anio == ant.anio && d.mes == ant.mes) : null;
+  const kA = dAnt ? indicadores([dAnt]) : null;
+  const vsAnt = ant ? ` vs ${MESES_CORTOS[ant.mes - 1].toLowerCase()}` : "";
+  const etiqueta = U.etiquetaPeriodo();
+  const porMes = delAnio.map(d => ({ d, k: indicadores([d]) }));
+
+  /* KPIs principales */
+  [["Atendidas", "atendidas", "#ffffff"], ["Ingresos", "ingresos", COLOR.marino], ["Visitas", "visitas", COLOR.azul]].forEach(([id, c, color]) => {
+    U.animar("k" + id, k[c], fmt);
+    if (kA) U.variacion("k" + id + "D", k[c], kA[c], { texto: vsAnt });
+    else $("k" + id + "D").textContent = mes ? "\u00a0" : etiqueta;
+    U.sparkline("s" + id, porMes.map(x => x.k[c]), color);
+  });
+  U.animar("kOcup", k.ocupacion, fmtPct);
+  if (kA && kA.ocupacion != null) U.variacion("kOcupD", k.ocupacion, kA.ocupacion, { tipo: "pt", texto: vsAnt });
+  else $("kOcupD").textContent = "Utilizados ÷ programados";
+
+  /* C.1.1 personas atendidas */
+  $("subC11").textContent = mes ? etiqueta : `${etiqueta} · suma de los meses`;
+  U.animar("kDias", k.dias, fmt); U.animar("kAltas", k.altas, fmt); U.animar("kFallec", k.fallecidos, fmt);
+  tablaSeccion("tC11", t.c11, "Componente", "Total");
+
+  /* C.1.2 visitas */
+  $("subC12").textContent = `${etiqueta} · por profesional, de mayor a menor`;
+  U.animar("kVisTot", k.visitas, fmt);
+  U.animar("kVisPer", k.visitas != null && k.atendidas ? k.visitas / k.atendidas : null, v => dec(v, 1));
+  dibujarH(gVis, "cajaVis", t.c12);
+  tablaSeccion("tC12", t.c12, "Profesional", "Visitas");
+
+  /* C.1.3 cupos */
+  $("subC13").textContent = mes ? etiqueta : `${etiqueta} · cupos: promedio mensual`;
+  U.animar("kProg", k.programados, fmt);
+  U.animar("kUtil", k.utilizados, fmt);
+  $("kProgD").textContent = $("kUtilD").textContent = mes ? "en el mes" : "promedio mensual";
+  U.animar("kOcup2", k.ocupacion, fmtPct);
+  $("bOcup").style.width = Math.min(100, k.ocupacion || 0) + "%";
+  tablaSeccion("tC13", t.c13, "Cupos", mes ? "Total" : "Promedio mensual");
+
+  /* C.2.1 asistencia ventilatoria y oxígeno */
+  $("subC21").textContent = mes ? etiqueta : `${etiqueta} · suma de los meses`;
+  U.animar("kVent", k.ventil, fmt);
+  if (kA) U.variacion("kVentD", k.ventil, kA.ventil, { texto: vsAnt }); else $("kVentD").textContent = etiqueta;
+  dibujarH(gVent, "cajaVent", t.c21);
+  tablaSeccion("tC21", t.c21, "Tipo de asistencia", "Total");
+
+  /* evolución mensual */
+  gMensual.data.labels = porMes.map(x => MESES_CORTOS[x.d.mes - 1]);
+  SERIES_MES.forEach(([, , c], i) => {
+    gMensual.data.datasets[i].data = porMes.map(x => x.k[c]);
+    gMensual.data.datasets[i].pointRadius = porMes.map(x => mes && x.d.mes == mes ? 8 : 4);
+  });
+  gMensual.update();
+  const fila = (nombre, x) => `<tr><td>${nombre}</td><td>${fmt(x.ingresos)}</td><td>${fmt(x.atendidas)}</td><td>${fmt(x.dias)}</td>
+    <td>${fmt(x.altas)}</td><td>${fmt(x.fallecidos)}</td><td>${fmt(x.visitas)}</td><td>${fmt(x.programados)}</td><td>${fmt(x.utilizados)}</td>
+    <td>${fmtPct(x.ocupacion)}</td><td class="col-total">${fmt(x.ventil)}</td></tr>`;
+  $("tMes").innerHTML = `<thead><tr><th>Mes</th><th>Ingresos</th><th>Personas<br>atendidas</th><th>Días<br>persona</th><th>Altas</th>
+      <th>Falle&shy;cidos</th><th>Visitas</th><th>Cupos<br>progra&shy;mados</th><th>Cupos<br>utilizados</th><th>% cupos<br>utilizados</th><th>Asist. ventil.<br>y oxígeno</th></tr></thead>
+    <tbody>${porMes.map(x => fila(MESES[x.d.mes - 1], x.k)).join("")}</tbody>
+    <tfoot>${fila("Total " + anio, indicadores(delAnio))}</tfoot>`;
+}
+
+/* ---------- carga ---------- */
+async function cargar() {
+  if (U.avisoArchivoLocal()) return;
+  U.aviso("Buscando los archivos REM…", { progreso: true });
+  const rem = await U.cargarREM("SA", HOJA, leerA21);
+  datos = rem.datos;
+  if (!rem.ruta) { U.aviso("No se encontraron los archivos SA_01 … SA_12 en la carpeta REM/&lt;año&gt;/REM_SA.", { error: true }); U.listo("Sin datos"); return; }
+  if (!datos.length) { U.aviso(`Se encontraron REM, pero ninguno trae la hoja <b>${HOJA}</b> con las secciones C.1.1, C.1.2, C.1.3 o C.2.1 llenas.`, { error: true }); U.listo("Sin datos"); return; }
+  const faltan = SECCIONES.filter(s => !datos.some(d => d[s.clave].some(f => f.v != null))).map(s => s.codigo);
+  if (faltan.length) U.aviso(`En la hoja <b>${HOJA}</b> no hay datos de la sección ${faltan.join(", ")}.`); else U.ocultarAviso();
+  U.filtrosPeriodo(datos, actualizar);
+  actualizar();
+  const u = U.ultimoPeriodo(datos);
+  U.listo(U.textoActualizado(u.anio, u.mes));
+}
+cargar();
+</script>
+</body>
+</html>
